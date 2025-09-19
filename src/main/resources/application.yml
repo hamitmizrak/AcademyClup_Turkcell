@@ -1,0 +1,26 @@
+
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  data:
+    mongodb:
+      # localde
+      #uri: mongodb://hamit:123@localhost:27017/turkcell?authSource=turkcell
+      # docker
+      uri: mongodb://hamit:123@localhost:27018/turkcell?authSource=turkcell
+  application:
+    name: AcademyClup_Turkcell
+  jackson:
+    serialization:
+      WRITE_DATES_AS_TIMESTAMPS: false
+
+# Swagger UI: http://localhost:${server.port}/swagger-ui/index.html
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when_authorized
