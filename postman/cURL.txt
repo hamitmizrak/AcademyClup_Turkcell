@@ -1,0 +1,18 @@
+# Kategori oluştur
+curl -X POST "http://localhost:8080/api/categories" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Java","description":"Java makaleleri"}' | jq
+
+# Blog oluştur (categoryId'yi yukarıdaki JSON’dan alın)
+curl -X POST "http://localhost:8080/api/blogs" \
+  -H 'Content-Type: application/json' \
+  -d '{
+        "title":"Spring Boot 3 Giriş",
+        "content":"Başlangıç rehberi",
+        "categoryId":"64f0...",
+        "tags":["spring","java"],
+        "published":true
+      }' | jq
+
+# Join’li liste
+curl "http://localhost:8080/api/blogs/with-category?page=0&size=5" | jq

@@ -1,0 +1,62 @@
+#  amaç ilk kurulum. Veri dizininde (/data/db) Mongo meta verileri oluştuğu anda, sonraki açılışlarda “init” fazına girmez. Bu yüzden script tekrar çalıştırılmaz.
+#  “Tekrar çalıştırmak” istersen
+#  Güvenli yol (development):
+#    volume’ü sıfırla ki “ilk açılış” sayıl­sın:
+#  docker compose down -v --remove-orphans
+#  docker compose up -d --build
+#  docker compose logs -f mongodb
+
+
+# docker compose ps
+
+# Hızlı bağlantı testi (tek satır)
+# mongosh "mongodb://hamit:123@localhost:27018/turkcell?authSource=turkcell" --eval "db.runCommand({connectionStatus:1})"
+
+# 1.YOL
+# mongosh "mongodb://hamit:123@localhost:27018/turkcell?authSource=turkcell"
+# show collections
+
+# 2.YOL
+# 1) Direk Mongo shell aç
+# docker compose exec mongodb mongosh
+# 2) Ya da kullanıcı/parola ile:
+# docker compose exec mongodb mongosh "mongodb://hamit:123@localhost:27017/turkcell?authSource=turkcell"
+# DİKKAT: Konteyner İÇİNDEN localhost=MongoDB’nin kendisi (27017)
+
+
+services:
+  mongodb:
+    image: mongo:7
+    container_name: mongodb
+    ports:
+      - "27018:27017"   # Dışarıdan 27018, içeride 27017
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD}
+    volumes:
+      - mongo_data:/data/db
+      - ./mongo/mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js:ro
+    networks: [appnet]
+
+  app:
+    build: .
+    container_name: spring-mongo-blog
+    depends_on: [mongodb]
+    env_file: [.env]
+    environment:
+      # Uygulama konteyner içinden 'mongodb:27017' ile bağlanır — host portunu umursamaz
+      MONGODB_URI: mongodb://${MONGO_APP_USER}:${MONGO_APP_PASS}@mongodb:27017/${MONGO_DB_NAME}?authSource=turkcell
+      SERVER_PORT: ${APP_PORT}
+    ports:
+      - "${APP_PORT}:8080"
+    networks: [appnet]
+
+volumes:
+  mongo_data:
+
+networks:
+  appnet:
+    driver: bridge
+
+
+

@@ -1,0 +1,436 @@
+# Turkcell MongoDB
+
+## []()
+
+## Git Clone
+
+```bash
+git init
+git add .
+git commit -m "mongodb config"
+git remote origin URL
+git push -u origin master
+git clone https://github.com/hamitmizrak/turkcell_mongodb.git
+```
+
+---
+
+## Mongodb database ve collections isimleri
+
+```bash
+🟢 Genel İsimlendirme Kuralları
+1️⃣ Veritabanı (database) İsimlendirme
+•	Küçük harf kullanımı tercih edilir:
+Ör: turkcell, company, blogsystem
+•	Alt çizgi (_) veya kısa çizgi (-) genellikle kullanılmaz.
+(Ama teknik olarak alt çizgi kullanılabilir.)
+•	Boşluk kullanılmaz.
+•	Başında rakam olmamalı.
+•	Uzunluk sınırı: 64 karakteri geçmemeli.
+Örnekler:
+•	Doğru: turkcell, akademiportal
+•	Yanlış: Turkcell DB, 123blog, turkcell-portal
+________________________________________
+
+
+2️⃣ Koleksiyon (collection) İsimlendirme
+•	Küçük harf ve çoğul isim kullanımı önerilir:
+Ör: blogs, users, categories, orders
+•	CamelCase veya snake_case da kullanılabilir:
+Ör: blogPosts, user_comments, orderDetails
+•	Boşluk kullanılmaz, özel karakterlerden kaçınılır.
+•	Başında “system.” ile başlamamalı (bu sistem koleksiyonları için ayrılmıştır!)
+•	Uzunluk sınırı: 120 bayt (karakter değil, Türkçe karaktere dikkat!)
+•	Kısa ve anlaşılır isimler kullan.
+Örnekler:
+•	Doğru: blog, blogcategory, users, audit_logs
+•	Yanlış: blog posts, system.backup, users-data, users123456789012345678901234567890... (çok uzun)
+________________________________________
+🔵 En İyi Uygulamalar (Best Practice)
+1.	Anlamlı ve tekil/çoğul seçimini net yap:
+o	Tekil (blog) veya çoğul (blogs) standartlaştır. Genelde çoğul tercih edilir.
+2.	Küçük harf kullan, karışıklığı önler.
+3.	API ile uyumlu isimler seç:
+Örn: /api/blogs → koleksiyon: blogs
+4.	Karmaşık karakterlerden ve Türkçe karakterlerden (ç, ı, ğ, ö, ş, ü) kaçın!
+5.	Uzun isimlerden kaçın, 2-3 kelimeyi geçmesin.
+________________________________________
+
+
+⚠️ Teknik Sınırlamalar
+•	Koleksiyon ismi boş olamaz.
+•	120 bayt’ı geçemez.
+•	system. ile başlamaz.
+•	$ karakteri içeremez.
+•	Boşluk ve nokta (.) içermez.
+________________________________________
+✅ Örnekler
+Doğru İsim	Yanlış İsim	Neden Yanlış?
+blogs	blog posts	Boşluk içeriyor
+blogcategory	blogCategory	Tutarsız stil
+audit_logs	audit logs	Boşluk içeriyor
+users	users$	$ karakteri içeriyor
+comments	system.comments	system. ile başlıyor
+ekitaplar	ekitapları	Türkçe harf içeriyor
+________________________________________
+💡 Kısa Tavsiye:
+•	Küçük harf + çoğul + alt çizgi kullan (örn: audit_logs)
+•	Tutarlı ol, her koleksiyonda aynı isimlendirme yapısını koru.
+•	İsimlendirmede İngilizce terimleri kullan, evrensellik için avantajdır.
+
+```
+
+## Mongo version
+
+```bash
+$ mongosh
+$ exit veya quit()  ==> MongoDB Shell’den Çıkış Komutu
+$ mongosh --help
+$ mongosh --version
+$
+$ net start mongoDB
+$ net stop mongodb
+$ net query mongodb
+$
+$ mongosh
+$ mongosh --port 27017
+$
+$ netstat -aon | findstr :27017
+$ taskkill /PID PID_NUMBER /F
+
+```
+
+---
+
+## 🟢 MongoDB’de Admin Rolü Vermek (ve Sonuçları)
+
+```sh
+1️⃣ Admin Rolü Nedir?
+•	MongoDB’de admin veya userAdminAnyDatabase, root gibi roller,
+kullanıcıya tüm veritabanları üzerinde çok geniş yetkiler verir.
+•	Özellikle root ve userAdminAnyDatabase:
+o	Kullanıcı, her DB'de koleksiyon oluşturabilir, silebilir, user ekleyip silebilir, index atayabilir,
+o	Kısacası tam yönetici yetkisine sahip olur!
+
+```
+
+---
+
+## Database oluştur, Belli Datadabase Kullanıcı Yetkilendirme
+
+```bash
+
+$ mongosh
+$ use turkcell
+$ Sadece turkcell databaseinde yetkilendirme verdim
+$ db.createUser({
+  user: "hamit",
+  pwd: "123",
+  roles:[{role:"dbOwner",db:"turkcell"}]
+})
+
+$ db.getUsers()
+$ mongosh "mongodb://hamit:123@localhost:27017/turkcell"
+
+```
+
+---
+
+## BÜTÜN MongoDB sunucusunda, tüm projede, tüm veritabanlarında) full (süper) yönetici yetkisine sahip olur!
+
+```bash
+
+$ mongosh
+$ use admin
+$ Tüm  databaseinde yetkilendirme verdim
+$ db.createUser({
+  user: "hamit",
+  pwd: "123",
+  roles:[{role:"root",db:"admin"}]
+})
+
+$ db.getUsers()
+$ mongosh --username hamit --password 123 --authenticationDatabase turkcell
+
+
+Not:
+root rolü, tüm admin yetkilerini içerir.
+Eğer sadece user yönetimi (kullanıcı ekleme/silme) istersen:
+{ role: "userAdminAnyDatabase", db: "admin" } kullanabilirsin.
+
+```
+
+---
+
+## Database Komutları
+
+```bash
+$ mongosh
+$ use turkcell
+$ show dbs           ==> Bütün database listelesin
+$ db                 ==> Sadece çalıştığım database ismini verdim
+$ db.dropDatabase()  ==> Database sil
+$ db.stats()         ==> Database genel istatiksel yapısını bize gösterir.
+$ db.version()       ==> Bağlanılan MongoDB versiyonun ekran yazısn (8.0.13)
+$ db.getUsers()      ==> Database içindeki kullanıcıları bana versin
+$ db.adminCommand({listDatabases:1})    ==> Veritabanların detaylı bilgilendirimesi içindeki
+$ db.getRoles({showBuiltinRoles:true})  ==> Sunucudaki tüm veri tabanı rollerin listesini
+$ db.getMongo()           ==> Veri tabanı Bağlantı Bilgisini Göster
+mongodb://127.0.0.1:27017/?directConnection=true&serverSelectionTimeoutMS=2000&appName=mongosh+2.5.8
+$ db.serverStatus()       ==> Sunucunu genel durumu, memory,disk, ve bir çok istatistiği
+$ db.getCollectionInfos()  ==> Veritabanındaki tüm koleksiyonların isim ve tip bilgisin dönder
+$ db.getSiblingDB("admin").system.users.find().pretty();  ==>  Tüm veri tabanlarındaki tüm kullancııların lsitesi(admin yetkisi ver)
+
+$ db.runCommand({ komutAdi: parametre })  ==> Her türlü özel/ileri seviye veritabanı komutunu manuel çalıştırmanı sağlar.
+db.runCommand({ dbStats: 1 })  ==> Veritabanı hakkında istatistik almak
+db.runCommand({ listIndexes: "blog" })  ==> Koleksiyonun indexlerini görmek
+db.runCommand({ connectionStatus: 1 }) ==> Mevcut bağlantıdaki kullanıcıyı görmek
+db.adminCommand({ listDatabases: 1 })   ==> Bütün veritabanlarını detaylı listelemek
+db.runCommand({ buildInfo: 1 })  ==> MongoDB versiyonunu öğrenmek
+
+$ db.getCollectionNames().forEach(function(coll){
+  printjson(db.getCollection(coll).stats())
+})    ==>  Aktif veritabanında tüm koleksiyonların boyutlarını, belge sayılarını detaylı gör
+
+$ db.getSiblingDB("admin").system.users.find().pretty() ==> Sunucudaki tüm kullanıcıları ve rollerini detaylıca listeler.
+
+
+$ db.adminCommand("listDatabases").databases.map(x => x.name)  ==>  Basit dizi olarak sadece isimleri döndürür.
+$ db.runCommand({ connectionStatus: 1 }) ==> Şu anki bağlantıdaki kullanıcı ve rollerini gösterir.
+$ db.isMaster()   ==> Bir veritabanının readonly olup olmadığını (salt okunur mod) kontrol et
+$ db.system.indexes.find().pretty() ==> Tüm indexlerin dökümünü verir.
+$ db.getCollectionInfos().forEach(function(ci){
+  print(ci.name + " - type: " + ci.type + ", options: " + JSON.stringify(ci.options))
+})  ==> Koleksiyon tiplerini, özel ayarlarını, capped olup olmadığını vs. listeler.
+$ rs.status()  ==> Sadece replica set kuruluysa, hangi node primary/secondary gibi bilgileri verir.
+
+$ db.serverCmdLineOpts().parsed.systemLog  ==> MongoDB'nin kullandığı log dosyasının tam yolunu gösterir.
+```
+
+---
+
+## Database Collections(Tablolar)
+
+```bash
+$ mongosh
+$ use turkcell
+
+$ db.createCollection("blogcategory")
+$ db.createCollection("blog")
+
+$ show collections            ==> Bütün tabloları listelesin
+$ db.getCollectionNames()     ==> Koleksiyonların isimlerini bir dizi olarak ver
+$ db.blog.drop()              ==>  db.koleksiyon_adi.drop() => Koleksiyonlar silmek
+$ db.getCollectionNames().forEach(function(c) { db[c].drop(); }) ==> Sadece blog ve blogcategory koleksiyonlarını topluca siler.
+
+$ db.koleksiyon_adi.find()  ==> Koleksiyon içindeki tüm dokümanları (verileri) listeler.
+$ db.koleksiyon_adi.find().limit(10) ==> Koleksiyondaki ilk 10 dokümanı listeler.
+$ db.koleksiyon_adi.find().sort({ alan: 1 })    // Artan (ASC) Koleksiyonda Belirli Alanlara Göre Sıralama
+$ db.koleksiyon_adi.find().sort({ alan: -1 })    // Artan (DESC) Koleksiyonda Belirli Alanlara Göre Sıralama
+$ db.koleksiyon_adi.find().sort({ _id: -1 }).limit(5) ==> Son eklenen 5 kaydı listeler.
+$ db.koleksiyon_adi.find({ alan: "deger" }).explain("executionStats")  ==> Sorgunun nasıl çalıştığı, kaç kayıt tarandığı, index kullanımı vb. analiz edilir.
+
+$ db.koleksiyon_adi.distinct("alan")  ==> Belirli bir alanın tekrar etmeyen (unique) değerlerini döndürür.
+
+$ db.koleksiyon_adi.insertOne({ alan: "deger" })  ==> Koleksiyona tek bir doküman ekler.
+$ db.koleksiyon_adi.insertMany([{ alan: "deger1" }, { alan: "deger2" }])  ==> Koleksiyona birden fazla doküman ekler.
+$ db.koleksiyon_adi.deleteOne({ alan: "deger" })  ==> Eşleşen ilk dokümanı siler.
+$ db.koleksiyon_adi.deleteMany({ alan: "deger" })  ==> Eşleşen tüm dokümanları siler.
+
+$ db.koleksiyon_adi.updateOne(
+  { alan: "deger" },
+  { $set: { alan: "yeni_deger" } }
+)   ==>  Koleksiyon Verilerini Güncelle
+
+
+$ db.koleksiyon_adi.updateMany(
+  { alan: "deger" },
+  { $set: { alan: "yeni_deger" } }
+)  ==> Eşleşen tüm dokümanları günceller.
+
+
+$ db.koleksiyon_adi.stats()  ==> Koleksiyonun Detaylı İstatistiklerini Gör
+$ db.koleksiyon_adi.getIndexes() ==>  Koleksiyon üzerindeki tüm indexleri (ve primary key'i) listeler.
+$ db.getCollectionNames().includes("koleksiyon_adi") ==> Koleksiyonun var olup olmadığını kontrol eder (Boolean döner).
+$ db.koleksiyon_adi.countDocuments()  ==>  Koleksiyon içindeki toplam belge (kayıt) sayısını verir.
+$ db.getCollectionInfos({ name: "koleksiyon_adi" }) ==> Bir Koleksiyonun Tipini ve Ayarlarını Görmek
+
+
+$ db.koleksiyon_adi.aggregate([
+  { $project: { arrayofkeyvalue: { $objectToArray: "$$ROOT" } } },
+  { $unwind: "$arrayofkeyvalue" },
+  { $group: { _id: null, fields: { $addToSet: "$arrayofkeyvalue.k" } } }
+])  ==> Tüm farklı alan isimlerini bulur.
+
+
+```
+
+---
+
+## Index
+
+````bash
+ **blog** koleksiyonuna pratik indeksleri ekleyelim, sonra **indeks nedir / ne işe yarar** .
+
+---
+
+## Blog koleksiyonuna önerilen indeksler
+
+Aşağıdaki komutları **mongosh**’ta çalıştırabilirsin. Hepsini yanına kısa açıklama ile yazdım.
+
+```javascript
+// 1) slug benzersiz olsun → tekil (unique) index
+db.blog.createIndex({ slug: 1 }, { unique: true })           // Aynı slug ile ikinci blog eklenmesini engeller; slug ile hızlı sorgu
+
+// 2) Kategoriye göre listeleme + tarihe göre sıralama
+db.blog.createIndex({ categoryId: 1, createdAt: -1 })        // categoryId filtresinde createdAt DESC sıralı listeleri hızlandırır
+
+// 3) Yayında olanları tarihe göre çekmek (liste/sayfalama)
+db.blog.createIndex({ isPublished: 1, createdAt: -1 })       // isPublished=true filtrelerinde son yazıları hızlı getirir
+
+// 4) Basit yayın durumu filtresi
+db.blog.createIndex({ isPublished: 1 })                      // Tek başına yayında/çalışma dışı filtrelerinde kullanışlı (küçük)
+
+
+// 5) Etiketler üzerinde multikey index (diziler için)
+db.blog.createIndex({ tags: 1 })                             // tags: ["ai","spring"] gibi aramalarda hız (multikey index)
+
+// 6) Metin araması (title + content)
+db.blog.createIndex({ title: "text", content: "text" }, {    // full-text search için text index
+  default_language: "turkish"                                // Türkçe durak kelimeler/köklemeye yardımcı olur (Mongo desteklediği ölçüde)
+})
+// Kullanım: db.blog.find({ $text: { $search: "yapay zeka" } }, { score: { $meta: "textScore" } }).sort({ score: { $meta: "textScore" } })
+
+// 7) Görünüm (view) veya lookup’larda da işe yarar: categoryId tek alan index
+db.blog.createIndex({ categoryId: 1 })                       // $lookup (blog.categoryId -> blogcategory._id) eşleşmelerine katkı
+
+// 8) Soft-delete kullanıyorsan (deletedAt null veya tarih)
+//    Sık sorgu: sadece silinmemişler (deletedAt=null) + son yazılar
+db.blog.createIndex({ deletedAt: 1, createdAt: -1 })         // deletedAt=null filtresiyle kronolojik listeleri hızlandırır
+
+// 9) Sadece "yayında olan" küçük bir alt-küme ise parti̇yal index ile daha hafif index
+db.blog.createIndex({ createdAt: -1 }, { partialFilterExpression: { isPublished: true } })
+// isPublished=true sorgularında daha küçük (hafif) bir index kullanılır (okuma hızlı, disk az)
+
+// 10) Yazar bazlı sorgular (author.id ile arama yapıyorsan)
+db.blog.createIndex({ "author.id": 1, createdAt: -1 })       // Belirli yazarın içeriklerini tarih sıralı listelemek için
+````
+
+### Mevcut indeksleri gör / sil
+
+```javascript
+db.blog.getIndexes(); // Tüm index’leri listele
+db.blog.dropIndex('slug_1'); // Belirli index’i kaldır (adını getIndexes ile görürsün)
+```
+
+---
+
+## “İndeks” nedir, ne için kullanıyoruz?
+
+**Kısa tanım:** İndeks; koleksiyon verilerinin yanında tutulan, belirli alan(lar)a göre **sıralı, hızlı arama yapmayı sağlayan** bir veri yapısıdır (B-tree). **Tam tablo taraması** (COLLSCAN) yerine **index taraması** (IXSCAN) yapıldığı için sorgular **çok daha hızlı** döner.
+
+### Ne kazandırır?
+
+- `find`, `sort`, `join benzeri $lookup`, `distinct`, `count`, `text search` gibi işlemleri **hızlandırır**.
+- Sorgu planlayıcı (query planner) uygun index’i seçerek **CPU/IO** tüketimini düşürür.
+- **Unique index** veri bütünlüğü sağlar (ör. `slug` tekilleştirme).
+- **Partial index** ile sadece belirli filtreye uyan dokümanlarda daha **küçük index** tutup hem disk hem RAM tasarrufu yaparsın.
+
+### Temel türler (blog’da kullandıklarımız)
+
+- **Single-field**: `{ slug: 1 }`, `{ categoryId: 1 }`
+- **Compound (bileşik)**: `{ categoryId: 1, createdAt: -1 }`
+
+  > **Önemli kural:** Bileşik index’te **filtrelenen alan(lar)** en başta olmalı; ardından **sıraladığın** alanlar gelmeli.
+
+- **Multikey** (dizi alanlar): `{ tags: 1 }`
+- **Text**: `{ title: "text", content: "text" }`
+- **Partial**: `{ createdAt: -1 }` + `partialFilterExpression: { isPublished: true }`
+- (İhtiyaca göre) **Sparse**, **Wildcard**, **TTL** vs. de var; bu projede gerekmedi.
+
+### Doğru index’i nasıl seçerim?
+
+- **Sorgulara bak**: En sık çalışacak **filtre** ve **sıralama** kombinasyonun neyse, ona göre index tanımla.
+  Ör: “Kategoriye göre son yazılar” → `{ categoryId: 1, createdAt: -1 }`
+- Sorguyu `explain()` ile kontrol et:
+
+```javascript
+db.blog
+  .find({ categoryId: ObjectId('...') })
+  .sort({ createdAt: -1 })
+  .explain('executionStats');
+```
+
+`IXSCAN` ve `indexName` görüyorsan doğru index’e giriyor demektir; `COLLSCAN` görüyorsan index eksik/uygunsuzdur.
+
+### En sık hatalar (kaçın)
+
+- **Gereksiz çok index**: Her index insert/update’i yavaşlatır, disk & RAM yerini artırır. Gereksizleri sil.
+- **Yanlış sıra**: Bileşik index’te `sort` yaptığın alanı **filtrelenen alanlardan sonra** koy.
+- **Düşük seçicilik** alanları başa koymak: (ör. `isPublished` çoğu dokümanda aynıysa tek başına pek seçici değildir; compound içinde değerlidir.)
+- **Text index** ile `regex` karması: Text index ve ağır regex’leri aynı anda beklediğin hızda çalıştırmak zordur; `text` aramalarını ayrı endpoint/stratejiyle yönet.
+
+---
+
+## Hızlı kontrol checklist
+
+- [ ] `slug` **unique** mi?
+- [ ] En sık **liste**: `categoryId` + `createdAt` sıralama index’i var mı?
+- [ ] **Yayın** listeleri için `isPublished` + `createdAt` index’i var mı?
+- [ ] Etiket aramaları için **multikey** (`tags`) index’i var mı?
+- [ ] Metin arama gerekiyorsa **text** index kuruldu mu?
+- [ ] `explain("executionStats")` ile **IXSCAN** görüyor muyum?
+
+````
+
+---
+
+
+
+
+
+
+
+## TTL (Time-To-Live)
+
+```bash
+$ db.koleksiyon_adi.createIndex({ createdAt: 1 }, { expireAfterSeconds: 3600 }) ==> Koleksiyonda TTL (Time-To-Live) Index ile Otomatik Silme Ayarlamak
+
+$ printjson(db.koleksiyon_adi.getIndexes()) ==> Koleksiyonun Bütün Indexlerini ve Alanlarını JSON olarak almak
+
+$ db.koleksiyon_adi.aggregate([{ $match: {} }, { $out: "yeni_koleksiyon" }]) ==> Tüm kayıtları yeni bir koleksiyona (yeni_koleksiyon) kopyalar.
+````
+
+---
+
+c\program files\ Mongo\server\8.0\bin\mongod.cfg ==> EKLE
+
+# -- Kimlik doğrulama zorunlu!
+
+security:
+authorization: enabled
+
+$ mongosh "mongodb://hamit:123@localhost:27017/turkcell"
+
+$ mongosh
+$ use turkcell
+$ turkcell> db.serverCmdLineOpts()
+$ net stop mongodb
+$ net start mongodb
+
+$ db.blog.find()
+$ db.getUsers()
+
+$ db.dropDatabase()
+
+$ mongosh
+$ use turkcell
+$ Sadece turkcell databaseinde yetkilendirme verdim
+$ db.createUser({
+user: "hamit",
+pwd: "123",
+roles:[{role:"dbOwner",db:"turkcell"}]
+})
+
+$ db.getUsers()
+$ mongosh "mongodb://hamit:123@localhost:27017/turkcell"

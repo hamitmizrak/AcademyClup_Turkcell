@@ -1,0 +1,210 @@
+# GitLab CI for Spring Boot (Maven) + Docker + Docker Compose Deploy
+# Java 21, Spring Boot 3.3.x
+
+stages:
+  - validate
+  - build
+  - test
+  - package
+  - docker-build
+  - deploy_dev
+  - deploy_prod
+
+default:
+  tags: []                    # (Opsiyonel) Özel runner etiketi kullanıyorsan ekle
+  interruptible: true
+  retry: 1
+
+variables:
+  MAVEN_CLI_OPTS: "-B -DskipTests"
+  MAVEN_OPTS: "-Djava.awt.headless=true -Dmaven.repo.local=.m2/repository"
+  DOCKER_DRIVER: overlay2
+  DOCKER_TLS_CERTDIR: "/certs"
+  IMAGE_NAME: "$CI_REGISTRY_IMAGE"
+  IMAGE_TAG: "$CI_COMMIT_SHORT_SHA"
+  # 'latest' sadece default branch'ta basılacak (aşağıdaki docker-build job'ında)
+  # Deploy sırasında docker compose dosyan projedeki Dockerfile ve docker-compose.yml’yi kullanır.
+
+cache:
+  key: maven-$CI_PROJECT_ID
+  paths:
+    - .m2/repository
+  policy: pull-push
+
+# ---------- 1) VALIDATE ----------
+validate:pom:
+  stage: validate
+  image: maven:3.9-eclipse-temurin-21
+  script:
+    - mvn -V -q -e -DskipTests validate
+  only:
+    - branches
+    - tags
+  artifacts:
+    expire_in: 1 day
+    when: on_failure
+    reports:
+      junit: []   # boş bırakıyoruz; test aşamasında rapor var
+
+# ---------- 2) BUILD ----------
+build:
+  stage: build
+  image: maven:3.9-eclipse-temurin-21
+  script:
+    - mvn -q -e -DskipTests clean compile
+  only:
+    - branches
+    - tags
+  cache:
+    policy: pull-push
+
+# ---------- 3) TEST ----------
+test:
+  stage: test
+  image: maven:3.9-eclipse-temurin-21
+  script:
+    - mvn -q -e test
+  only:
+    - branches
+    - tags
+  artifacts:
+    when: always
+    expire_in: 7 days
+    reports:
+      junit:
+        - target/surefire-reports/*.xml
+  cache:
+    policy: pull-push
+
+# ---------- 4) PACKAGE ----------
+package:
+  stage: package
+  image: maven:3.9-eclipse-temurin-21
+  script:
+    - mvn -q -e -DskipTests package
+  only:
+    - branches
+    - tags
+  artifacts:
+    expire_in: 7 days
+    paths:
+      - target/*.jar
+  cache:
+    policy: pull-push
+  needs:
+    - test
+
+# ---------- 5) DOCKER BUILD & PUSH ----------
+docker-build:
+  stage: docker-build
+  image: docker:27
+  services:
+    - name: docker:27-dind
+      command: ["--tls=false", "--insecure-registry=0.0.0.0/0"]   # shared runnerlarda TLS kapatma kolaylık
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+  script:
+    - echo "Logging into GitLab Container Registry..."
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
+
+    # Build image
+    - docker build -f Dockerfile -t "$IMAGE_NAME:$IMAGE_TAG" .
+
+    # Default branch ise 'latest' da bas
+    - |
+      if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ]; then
+        docker tag "$IMAGE_NAME:$IMAGE_TAG" "$IMAGE_NAME:latest"
+      fi
+
+    # Push
+    - docker push "$IMAGE_NAME:$IMAGE_TAG"
+    - |
+      if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ]; then
+        docker push "$IMAGE_NAME:latest"
+      fi
+  only:
+    - branches
+    - tags
+  needs:
+    - package
+
+# ---------- 6) DEPLOY to DEV (SSH ile uzak sunucu) ----------
+deploy:dev:
+  stage: deploy_dev
+  image: alpine:3.20
+  environment:
+    name: dev
+    url: $DEV_URL
+  before_script:
+    - apk add --no-cache openssh-client bash docker-cli
+    # SSH key hazırlama
+    - mkdir -p ~/.ssh
+    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' | base64 -d > ~/.ssh/id_rsa
+    - chmod 600 ~/.ssh/id_rsa
+    # Known hosts (host key doğrulaması, opsiyonel)
+    - if [ -n "$SSH_KNOWN_HOSTS" ]; then echo "$SSH_KNOWN_HOSTS" >> ~/.ssh/known_hosts; fi
+  script:
+    - |
+      # Uzak sunucuda image çek ve compose up -d
+      ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no $SSH_USER@$SSH_HOST "
+        set -euo pipefail
+        echo 'Docker login to GitLab Registry...'
+        docker login -u '$CI_REGISTRY_USER' -p '$CI_REGISTRY_PASSWORD' '$CI_REGISTRY'
+        echo 'Pull image: $IMAGE_NAME:$IMAGE_TAG'
+        docker pull '$IMAGE_NAME:$IMAGE_TAG'
+        cd '$DEPLOY_DIR'
+        # docker-compose.yml içinde image referansı CI'dan geliyorsa env dosyasına yaz
+        export APP_IMAGE='$IMAGE_NAME:$IMAGE_TAG'
+        # .env dosyana gerekliyse güncelle (örn: APP_IMAGE=... satırı)
+        if [ -f .env ]; then
+          grep -q '^APP_IMAGE=' .env && sed -i \"s|^APP_IMAGE=.*|APP_IMAGE=$IMAGE_NAME:$IMAGE_TAG|\" .env || echo \"APP_IMAGE=$IMAGE_NAME:$IMAGE_TAG\" >> .env
+        fi
+        echo 'Compose up...'
+        docker compose pull || true
+        docker compose up -d
+        docker image prune -f
+      "
+  only:
+    - branches
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH =~ /^feature\\// || $CI_COMMIT_BRANCH =~ /^bugfix\\//'
+  when: manual                    # Dev'e manuel tetikleme (istersen on:success yapabilirsin)
+  needs:
+    - docker-build
+
+# ---------- 7) DEPLOY to PROD ----------
+deploy:prod:
+  stage: deploy_prod
+  image: alpine:3.20
+  environment:
+    name: production
+    url: $PROD_URL
+  before_script:
+    - apk add --no-cache openssh-client bash docker-cli
+    - mkdir -p ~/.ssh
+    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' | base64 -d > ~/.ssh/id_rsa
+    - chmod 600 ~/.ssh/id_rsa
+    - if [ -n "$SSH_KNOWN_HOSTS" ]; then echo "$SSH_KNOWN_HOSTS" >> ~/.ssh/known_hosts; fi
+  script:
+    - |
+      ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no $SSH_USER@$SSH_HOST "
+        set -euo pipefail
+        docker login -u '$CI_REGISTRY_USER' -p '$CI_REGISTRY_PASSWORD' '$CI_REGISTRY'
+        docker pull '$IMAGE_NAME:$IMAGE_TAG'
+        cd '$DEPLOY_DIR'
+        export APP_IMAGE='$IMAGE_NAME:$IMAGE_TAG'
+        if [ -f .env ]; then
+          grep -q '^APP_IMAGE=' .env && sed -i \"s|^APP_IMAGE=.*|APP_IMAGE=$IMAGE_NAME:$IMAGE_TAG|\" .env || echo \"APP_IMAGE=$IMAGE_NAME:$IMAGE_TAG\" >> .env
+        fi
+        docker compose pull || true
+        docker compose up -d
+        docker image prune -f
+      "
+  rules:
+    # Sadece tag'lerde ya da main branch'te manual onayla
+    - if: '$CI_COMMIT_TAG'        # herhangi bir tag prod deploy'ı tetikler
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'  # main/master için izin
+  when: manual                    # Prod her zaman manuel onaylı olsun
+  needs:
+    - docker-build

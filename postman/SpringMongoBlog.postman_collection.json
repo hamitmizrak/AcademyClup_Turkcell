@@ -1,0 +1,93 @@
+{
+  "info": {
+    "name": "SpringMongoBlog",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Categories",
+      "item": [
+        {
+          "name": "List Categories",
+          "request": {"method":"GET","url":"{{baseUrl}}/api/categories?page=0&size=10"}
+        },
+        {
+          "name": "Create Category",
+          "request": {
+            "method": "POST",
+            "header": [{"key":"Content-Type","value":"application/json"}],
+            "body": {"mode":"raw","raw":"{\n  \"name\": \"Java\",\n  \"description\": \"Java makaleleri\"\n}"},
+            "url": "{{baseUrl}}/api/categories"
+          },
+          "event":[{
+            "listen":"test",
+            "script":{"exec":[
+              "var id = pm.response.json().id;",
+              "pm.environment.set('categoryId', id);"
+            ]}
+          }]
+        },
+        {
+          "name":"Get Category",
+          "request":{"method":"GET","url":"{{baseUrl}}/api/categories/{{categoryId}}"}
+        },
+        {
+          "name":"Update Category",
+          "request":{
+            "method":"PUT",
+            "header":[{"key":"Content-Type","value":"application/json"}],
+            "body":{"mode":"raw","raw":"{\n  \"description\": \"Güncel açıklama\"\n}"},
+            "url":"{{baseUrl}}/api/categories/{{categoryId}}"
+          }
+        },
+        {
+          "name":"Delete Category",
+          "request":{"method":"DELETE","url":"{{baseUrl}}/api/categories/{{categoryId}}"}
+        }
+      ]
+    },
+    {
+      "name": "Blogs",
+      "item": [
+        {
+          "name":"List Blogs (basic)",
+          "request":{"method":"GET","url":"{{baseUrl}}/api/blogs?page=0&size=10"}
+        },
+        {
+          "name":"List Blogs With Category",
+          "request":{"method":"GET","url":"{{baseUrl}}/api/blogs/with-category?page=0&size=10"}
+        },
+        {
+          "name":"Create Blog",
+          "request":{
+            "method":"POST",
+            "header":[{"key":"Content-Type","value":"application/json"}],
+            "body":{"mode":"raw","raw":"{\n  \"title\": \"Spring Boot 3 Giriş\",\n  \"content\": \"Başlangıç rehberi\",\n  \"categoryId\": \"{{categoryId}}\",\n  \"tags\":[\"spring\",\"java\"],\n  \"published\": true\n}"},
+            "url":"{{baseUrl}}/api/blogs"
+          }
+        },
+        {
+          "name":"Get Blog By Id",
+          "request":{"method":"GET","url":"{{baseUrl}}/api/blogs/:id"}
+        },
+        {
+          "name":"Get Blog By Slug",
+          "request":{"method":"GET","url":"{{baseUrl}}/api/blogs/slug/spring-boot-3-giris"}
+        },
+        {
+          "name":"Update Blog",
+          "request":{
+            "method":"PUT",
+            "header":[{"key":"Content-Type","value":"application/json"}],
+            "body":{"mode":"raw","raw":"{\n  \"title\": \"Spring Boot 3 İpuçları\"\n}"},
+            "url":"{{baseUrl}}/api/blogs/:id"
+          }
+        },
+        {
+          "name":"Delete Blog",
+          "request":{"method":"DELETE","url":"{{baseUrl}}/api/blogs/:id"}
+        }
+      ]
+    }
+  ]
+}

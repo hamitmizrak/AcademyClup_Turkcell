@@ -1,0 +1,40 @@
+scripts/dev-up.sh – ortamı temizce kur & çalıştır
+•	.env var mı kontrol eder; sonra Compose’u down -v, build --no-cache, up -d çalıştırır; 5 sn bekleyip docker compose ps gösterir.
+•	Ne zaman? İlk kurulum, Dockerfile/bağımlılık değişiklikleri sonrası temiz rebuild, “her şeyi baştan kur” istediğinde.
+Çalıştır: bash scripts/dev-up.sh
+________________________________________
+scripts/dev-down.sh – her şeyi kapat & volume’ları sil
+•	Compose’u down -v --remove-orphans ile indirir (volume’lar da silinir: Mongo verisi gider!).
+•	Ne zaman? Ortamı sıfırlamak, init script’lerin (mongo init) tekrar çalışması için temiz başlangıç istediğinde.
+Çalıştır: bash scripts/dev-down.sh
+________________________________________
+scripts/logs.sh – logları canlı izle
+•	App ve Mongo loglarını docker compose logs -f --tail=200 ile takip eder (Ctrl+C ile çık).
+•	Ne zaman? Hata ayıklarken, uygulama/mongo başlangıç mesajlarını veya hataları görmek istediğinde.
+Çalıştır: bash scripts/logs.sh
+________________________________________
+scripts/seed.sh – örnek veri yükle
+•	Konteyner içinde mongosh çalıştırıp blogCategories ve blogs’a örnek kayıtlar ekler.
+•	Ne zaman? Taze kurulumdan sonra hızlı demo/test verisi gerektiğinde (idempotent değil; tekrar çalıştırırsan kopya veri üretebilir).
+Çalıştır: bash scripts/seed.sh
+________________________________________
+scripts/backup.sh – veritabanını dışa aktar (gzip)
+•	Konteyner içinde mongodump ile ${MONGO_DB_NAME}’in arşivini /backup/*.gz üretir; sonra dosyayı host’a ./backup/ klasörüne kopyalar.
+•	Ne zaman? Prod/QA verisini almadan önce, şema değiştirirken, veri kaybı riski olan işlemlerden önce.
+Çalıştır: bash scripts/backup.sh
+(çıktı: backup/blogdb_YYYY-MM-DD_HHMMSS.gz)
+________________________________________
+scripts/restore.sh – yedeği geri yükle
+•	Verilen .gz arşivini konteynere kopyalar ve mongorestore --drop --gzip --archive=... ile yükler (--drop mevcut koleksiyonları siler).
+•	Ne zaman? Geri dönüş gerektiğinde, test verisini hızlıca belirli bir an’a çekmek istediğinde.
+Çalıştır:
+bash scripts/restore.sh backup/blogdb_YYYY-MM-DD_HHMMSS.gz
+________________________________________
+Mini rehber (özet akış)
+1.	Kur ve çalıştır: bash scripts/dev-up.sh
+2.	Log izle: bash scripts/logs.sh
+3.	Örnek veri (opsiyonel): bash scripts/seed.sh
+4.	Yedekle: bash scripts/backup.sh
+5.	Geri yükle: bash scripts/restore.sh <dosya>
+6.	Tam sıfırla: bash scripts/dev-down.sh (Mongo verisini siler)
+
